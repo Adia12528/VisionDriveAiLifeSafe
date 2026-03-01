@@ -1,0 +1,38 @@
+# Render deployment Dockerfile - Backend optimized for <512MB
+
+# Stage 1: Dependencies
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY backend/package*.json ./
+RUN npm ci --only=production --prefer-offline && \
+    npm cache clean --force && \
+    find node_modules -type f -name "*.map" -delete && \
+    find node_modules -type f -name "test.*" -delete && \
+    find node_modules -type d \( -name "test" -o -name "tests" -o -name "spec" -o -name "docs" \) -exec rm -rf {} + 2>/dev/null || true
+
+# Stage 2: Runtime
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NODE_OPTIONS="--max-old-space-size=512"
+
+# Install minimal dependencies
+RUN apk add --no-cache dumb-init
+
+# Copy only production dependencies
+COPY --from=deps /app/node_modules ./node_modules
+COPY backend/package*.json ./
+COPY backend/server.js ./
+COPY backend/.env* ./
+
+# Create non-root user
+RUN addgroup -g 1001 -S nodejs && adduser -S appuser -u 1001
+USER appuser
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+    CMD wget --quiet --tries=1 --spider http://localhost:5000/health || exit 1
+
+ENTRYPOINT ["/usr/sbin/dumb-init", "--"]
+CMD ["node", "server.js"]

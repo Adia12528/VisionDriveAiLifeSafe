@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: devchat-frontend
+    env: node
+    buildCommand: "cd frontend && npm ci --prefer-offline --no-audit && NODE_OPTIONS='--max-old-space-size=512' npm run build && npm prune --production"
+    startCommand: "cd frontend && npm install -g serve@latest && serve -s build -l 3000 --no-clipboard --single"
+    envVars:
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=512"
+      - key: CI
+        value: "true"
+      - key: GENERATE_SOURCEMAP
+        value: "false"
+      - key: REACT_APP_ENV
+        value: "production"
+      - key: REACT_APP_ENABLE_LOGGING
+        value: "false"
+    dockerfile: "./frontend/Dockerfile.render"
+    dockerfilePath: "./"
+    
+  - type: web
+    name: devchat-backend
+    env: node
+    buildCommand: "cd backend && npm ci --prefer-offline --no-audit && npm prune --production"
+    startCommand: "cd backend && npm start"
+    memoryLimit: "512 MB"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=512"
+      - key: MONGO_URI
+        value: mongodb+srv://user:pass@cluster.mongodb.net/devchat_pro
